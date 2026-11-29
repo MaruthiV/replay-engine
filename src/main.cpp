@@ -1,4 +1,6 @@
 #include "book.hpp"
+#include "simulation.hpp"
+#include "bench.hpp"
 
 #include <charconv>
 #include <fstream>
@@ -67,7 +69,9 @@ int main(int argc, char** argv) {
     try {
         std::string_view command = argc > 1 ? argv[1] : "";
         if (command == "extract") extract(argc, argv);
+        else if (command == "bench") bench_command(argc, argv);
         else if (command == "checkpoints") checkpoints(argc, argv);
+        else if (command == "packets" || command == "replay") simulation_command(argc, argv, command == "packets");
         else throw std::runtime_error("unknown replay-core command");
         return 0;
     } catch (const std::exception& ex) {

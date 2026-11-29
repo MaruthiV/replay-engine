@@ -10,6 +10,8 @@ from pathlib import Path
 CLI = Path(sys.argv.pop(1)).resolve()
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "examples/fixture.json"
+sys.path.insert(0, str(ROOT / "experiments"))
+from scoring import score
 
 
 def execute(*args, success=True):
@@ -57,6 +59,25 @@ class Pipeline(unittest.TestCase):
         trace.write_bytes(trace.read_bytes()[:-2])
         self.assertIn("digest mismatch", execute("verify", "--manifest", FIXTURE, "--trace", trace, "--reference", success=False))
 
+    def test_timed_policy_grid(self):
+        execute("extract", "--manifest", FIXTURE, "--out", self.output)
+        trace = self.output / "selected.trace"
+        expected = json.loads((ROOT / "fixtures/missing-delete.expected.json").read_text())
+        manifest = json.loads(FIXTURE.read_text())
+        for policy in ["clean", "skip", "stop", "recover"]:
+            directory = self.work / policy
+            summary = execute("replay", "--manifest", FIXTURE, "--trace", trace, "--out", directory,
+                              "--policy", policy, "--scenario", "fixture")
+            plan = json.loads((directory / "schedule.json").read_text())
+            row, = score(self.work / "clean", directory, manifest, plan, detail=True)
+            self.assertEqual(row["grid"], expected[policy])
+            if policy == "recover":
+                self.assertEqual(row["wrong_pre"], 1)
+                self.assertEqual(row["wrong_post"], 0)
+                self.assertEqual(row["episodes"][0]["recovery_ns"], 20_000_000)
+                self.assertEqual(summary["repairs"], 1)
+        self.assertEqual((self.work / "recover/state.json").read_bytes(), (self.work / "clean/state.json").read_bytes())
+
     def test_all_order_types(self):
         base = self.raw[5][:11]
         mpid = b"ABCD"
@@ -79,6 +100,62 @@ class Pipeline(unittest.TestCase):
         self.assertEqual([rows[0][4] if rows else 0 for rows in orders], [100,80,50,40,15,0])
         self.assertEqual(orders[4], [[1,42,"B",777777,15,int.from_bytes(mpid,"big")]])
         self.assertEqual(audit["types"]["C"], [1,1])
+
+    def test_information_and_trading_controls(self):
+        header = self.raw[2][:11]
+        def control(kind, body):
+            return kind + header[1:] + body
+        name = b"TEST    "
+        no_locate = b"K" + bytes(2) + header[3:] + name + bytes(9)
+        halt = control(b"h", name + b"QH")
+        resume = control(b"h", name + b"QT")
+        foreign_halt = control(b"h", name + b"BH")
+        rows = self.raw[:7] + [no_locate, foreign_halt, halt, resume, control(b"H", name+b"P     "),
+                                control(b"H", name+b"T     ")] + self.raw[-1:]
+        self.write(rows)
+        result = self.extract()
+        self.assertEqual(result["types"]["K"], [1,1])
+        trace = self.output / "selected.trace"
+        execute("verify", "--manifest", self.manifest, "--trace", trace, "--reference")
+        states = [json.loads(line) for line in subprocess.check_output(
+            [CLI.with_name("replay-core"), "checkpoints", trace, "20", "0"], text=True).splitlines()]
+        self.assertEqual([state["stocks"][0][3] for state in states[8:11]], [0,1,0])
+        self.assertEqual(states[11]["stocks"][0][1], "P")
+
+    def test_directory_refresh_preserves_orders(self):
+        rows = self.raw[:8] + [self.raw[1]] + self.raw[8:]
+        self.write(rows)
+        audit = self.extract()
+        self.assertEqual(audit["locates"], {"TEST": 1})
+        self.assertEqual(audit["types"]["R"], [2,2])
+        execute("verify", "--manifest", self.manifest, "--trace", self.output/"selected.trace", "--reference")
+        rows[8] = rows[8][:11] + b"OTHER   " + rows[8][19:]
+        self.output = self.work/"conflict"
+        self.write(rows)
+        self.assertIn("locate reassigned", self.extract(False))
+
+    def test_missing_add_and_size_only(self):
+        manifest = json.loads(self.manifest.read_text())
+        for kind in ["add", "size"]:
+            output = self.work/kind
+            m = self.raw.copy()
+            if kind == "add":
+                m[8] = b"A" + m[8][1:11] + struct.pack(">QcI8sI", 42, b"B", 40, b"TEST    ", 1000000)
+                m[9] = b"E" + m[9][1:11] + struct.pack(">QIQ", 42, 10, 7)
+            else:
+                m[8] = b"X" + m[8][1:] + struct.pack(">I", 25)
+            self.write(m)
+            execute("extract", "--manifest", self.manifest, "--out", output)
+            reports = {}
+            for policy in ["clean", "skip", "recover"]:
+                reports[policy] = execute("replay", "--manifest", self.manifest, "--trace", output/"selected.trace",
+                                          "--out", output/policy, "--scenario", "fixture", "--policy", policy)
+            plan = json.loads((output/"skip/schedule.json").read_text())
+            row, = score(output/"clean", output/"skip", manifest, plan)
+            self.assertGreater(row["wrong"], 0)
+            self.assertEqual(row["spread_mae_price4"], 0)
+            self.assertEqual(reports["skip"]["invalid_updates"], int(kind=="add"))
+            self.assertEqual(reports["recover"]["state_sha256"], reports["clean"]["state_sha256"])
 
     def test_structural_failures_leave_no_output(self):
         cases = [(self.raw, b""), (self.raw, b"\x00"), (self.raw, b"\x00\x00X"),

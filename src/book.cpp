@@ -42,9 +42,9 @@ void Book::apply(const Event& e) {
         for (auto& [_, stock] : stocks) stock.circuit_breaker = true;
         return;
     }
-    if (e.type == 'V') return;
+    if (e.type == 'V' || e.type == 'K') return;
     if (e.type == 'R') {
-        if (!stocks.try_emplace(e.locate).second) throw std::runtime_error("duplicate directory");
+        stocks.try_emplace(e.locate);
         return;
     }
     if (!stocks.contains(e.locate)) throw std::runtime_error("unknown stock");

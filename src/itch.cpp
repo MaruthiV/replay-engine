@@ -4,6 +4,7 @@
 #include <cstring>
 #include <fstream>
 #include <limits>
+#include <map>
 #include <stdexcept>
 #include <zlib.h>
 
@@ -177,6 +178,7 @@ Audit scan_archive(const std::filesystem::path& path, const std::set<std::string
     std::array<uint8_t, 2> header{};
     std::array<uint8_t, 256> payload{};
     std::array<uint8_t, 65536> locates{};
+    std::map<uint16_t, std::string> directory;
     std::set<std::string> found;
     Audit audit;
     try {
@@ -197,18 +199,21 @@ Audit scan_archive(const std::filesystem::path& path, const std::set<std::string
                 throw std::runtime_error("missing start-of-messages");
             if (audit.close) throw std::runtime_error("application data after close");
             if (type == 'R') {
-                if (!locate || locates[locate]) throw std::runtime_error("duplicate or zero directory locate");
+                if (!locate) throw std::runtime_error("zero directory locate");
                 auto symbol = symbol_at(b, 11);
+                auto [entry, fresh] = directory.emplace(locate, symbol);
+                if (entry->second != symbol) throw std::runtime_error("locate reassigned within session");
                 locates[locate] = symbols.contains(symbol) ? 2 : 1;
-                if (locates[locate] == 2) {
+                if (fresh && locates[locate] == 2) {
                     if (!found.insert(symbol).second) throw std::runtime_error("ambiguous symbol");
                     audit.symbols.emplace_back(locate, symbol);
                 }
             }
             bool global = type == 'S' || type == 'V' || type == 'W';
-            if ((global && locate) || (!global && !locates[locate]))
-                throw std::runtime_error("unresolved stock locate");
-            if (global || locates[locate] == 2) {
+            bool named_ipo = type == 'K' && !locate;
+            if ((global && locate) || (!global && !named_ipo && !locates[locate]))
+                throw std::runtime_error("unresolved stock locate " + std::to_string(locate) + " on " + type);
+            if (global || locates[locate] == 2 || (named_ipo && symbols.contains(symbol_at(b, 11)))) {
                 visit(audit.total + 1, b);
                 ++audit.selected[b[0]];
                 ++audit.kept;
@@ -217,8 +222,8 @@ Audit scan_archive(const std::filesystem::path& path, const std::set<std::string
             ++audit.total;
             audit.close = type == 'S' && b[11] == 'C';
         }
-        if (!audit.close || (!audit.terminator && !allow_missing_terminator))
-            throw std::runtime_error("missing application close or BinaryFILE terminator");
+        if (!audit.close) throw std::runtime_error("missing application close");
+        if (!audit.terminator && !allow_missing_terminator) throw std::runtime_error("missing BinaryFILE terminator after close");
         if (found != symbols) throw std::runtime_error("selected symbol missing from directory");
     } catch (const std::exception& ex) {
         throw std::runtime_error(path.string() + " at file ordinal " + std::to_string(audit.total + 1) + ": " + ex.what());

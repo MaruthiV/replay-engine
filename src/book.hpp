@@ -22,7 +22,7 @@ struct Stock {
 };
 
 struct Quote {
-    std::optional<Levels::value_type> bid, ask;
+    std::optional<std::pair<uint32_t, uint64_t>> bid, ask;
     char trading{};
     bool hours{}, opened{}, halted{}, circuit_breaker{};
     bool operator==(const Quote&) const = default;

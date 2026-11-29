@@ -22,9 +22,7 @@ class Reference:
             if raw[11:12] in (b"Q", b"M", b"C"):
                 self.hours = raw[11:12] == b"Q"
         elif kind == "R":
-            if locate in self.stocks:
-                raise ValueError("repeated stock directory")
-            self.stocks[locate] = ["?", False, False, False]
+            self.stocks.setdefault(locate, ["?", False, False, False])
         elif kind == "W":
             for status in self.stocks.values():
                 status[3] = True
