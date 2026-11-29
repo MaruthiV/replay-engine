@@ -47,10 +47,10 @@ struct Harness {
     }
 
     void data(Clock now, size_t first, size_t count) {
-        receiver.receive(now, id, first, std::span(messages).subspan(first - 1, count));
+        receiver.receive(now, id, first, static_cast<uint16_t>(count), std::span(messages).subspan(first - 1, count));
     }
 
-    void control(Clock now, size_t first) { receiver.receive(now, id, first, {}, true); }
+    void control(Clock now, size_t first) { receiver.receive(now, id, first, 0, {}); }
 };
 
 static void overlap_and_repair() {
@@ -67,9 +67,9 @@ static void overlap_and_repair() {
     h.data(9,6,3);
     require(h.receiver.expected == 9 && h.verified == 1, "overlapping repair failed");
     require(h.statuses == std::vector<std::string>{"gap","valid"}, "wrong transition history");
-    h.receiver.receive(10,"FOREIGN001",40,{},true);
+    h.receiver.receive(10,"FOREIGN001",40,0,{});
     require(h.receiver.boundary == 9, "foreign watermark affected session");
-    h.control(11,10);
+    h.receiver.receive(11, Harness::id, 10, 65535, {});
     h.data(51,9,1);
     h.receiver.timer(51);
     require(h.receiver.expected == 10 && h.verified == 2, "tail repair exactly at deadline");
@@ -104,13 +104,26 @@ static void explicit_failures() {
     require(retention.receiver.reason == "retention_miss", "missing retention failure");
 }
 
+static void bad_envelopes() {
+    Harness h;
+    for (uint16_t count : {0,2,65535}) {
+        bool rejected = false;
+        try {
+            h.receiver.receive(1, Harness::id, 1, count, std::span(h.messages).first(1));
+        } catch (const std::runtime_error&) {
+            rejected = true;
+        }
+        require(rejected && h.receiver.expected == 1 && h.receiver.boundary == 1, "malformed count changed receiver");
+    }
+}
+
 static void conflicting_copies() {
     for (size_t first : {1,3}) {
         Harness h;
         h.data(1,first,1);
         auto conflicting = h.messages[first-1];
         conflicting.payload[10] += 1;
-        h.receiver.receive(2,Harness::id,first,std::span(&conflicting,1));
+        h.receiver.receive(2,Harness::id,first,1,std::span(&conflicting,1));
         require(h.receiver.reason == "conflicting_copy", "conflict inside verification horizon");
     }
     Harness old;
@@ -124,6 +137,7 @@ int main() {
         overlap_and_repair();
         explicit_failures();
         conflicting_copies();
+        bad_envelopes();
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

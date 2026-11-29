@@ -5,7 +5,7 @@ from pathlib import Path
 
 from artifacts import digest, load_manifest, output_directory, verify_trace, write_json
 from scenarios import fingerprint, packets, run_policy, schedule
-from scoring import eligible, quote_series, score
+from scoring import eligible, quote_series, read_rows, score
 
 
 def study_window(core, manifest, audit, trace, window, directory):
@@ -44,6 +44,15 @@ def study_window(core, manifest, audit, trace, window, directory):
                     with tempfile.TemporaryDirectory(dir=work) as scratch:
                         output = Path(scratch)/policy
                         result = run_policy(core, manifest, audit, trace, plan, policy, output)
+                        if policy == "recover":
+                            log = list(read_rows(output/"gaps.jsonl"))
+                            kinds = {r["kind"] for r in log}
+                            if plan["scenario"] == "second-gap" and "additional_gap" not in kinds:
+                                raise ValueError("second hole did not arrive during the first repair")
+                            if plan["scenario"] == "tail" and "detected" not in kinds:
+                                raise ValueError("final heartbeat did not expose the tail")
+                            if plan["scenario"] == "silent-tail" and "detected" in kinds:
+                                raise ValueError("receiver detected an unobservable tail")
                         scores = score(clean_dir, output, manifest, plan, clean_quotes=clean_quotes)
                         for row in scores:
                             if not row["eligible"]:

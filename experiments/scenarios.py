@@ -18,7 +18,7 @@ def native_config(manifest, audit, window, policy, settings, controls=True, edit
               settings["packet_messages"], settings["packet_bytes"], settings["heartbeat_ns"],
               settings["response_ns"], settings["retry_ns"], settings["deadline_ns"], settings["max_attempts"],
               settings["hold_messages"], settings["hold_bytes"], settings["history_messages"],
-              settings["retention_messages"], settings.get("resend_limit", 16), int(controls)]
+              settings["retention_messages"], settings.get("resend_limit", 16), 2 if settings.get("terminal_probe") else int(controls)]
     for field in fields[2:]:
         if type(field) is not int or field < 0 or field >= (1 << 52):
             raise ValueError("invalid nonnegative integer in simulation settings")
@@ -61,6 +61,8 @@ def schedule(manifest, audit, window, packet_list, scenario, seed=0, burst=1):
     elif scenario in ("tail", "silent-tail"):
         selected = packet_list[-burst:]
         controls = scenario == "tail"
+        if controls:
+            overrides["terminal_probe"] = True
     elif scenario == "reorder":
         if len(packet_list) < 2:
             raise ValueError("reorder needs two packets")
@@ -78,12 +80,12 @@ def schedule(manifest, audit, window, packet_list, scenario, seed=0, burst=1):
         if len(packet_list) < 5:
             raise ValueError("second gap needs five packets")
         candidates = [i for i in range(len(packet_list) - 4)
-                      if packet_list[i+3][2] - packet_list[i+1][2] < manifest["response_ns"]]
+                      if packet_list[i+3][2] - packet_list[i][2] < manifest["response_ns"]]
         if not candidates:
             raise ValueError("no pair of holes during the configured repair delay")
         idx = rng.choice(candidates)
         selected = [packet_list[idx], packet_list[idx+2]]
-        overrides["resend_limit"] = 1
+        overrides["resend_limit"] = max(1, selected[0][1] // 2)
     elif scenario == "outage":
         overrides["retention_messages"] = 0
     elif scenario != "loss":
@@ -99,7 +101,7 @@ def schedule(manifest, audit, window, packet_list, scenario, seed=0, burst=1):
 def run_policy(core, manifest, audit, trace, plan, policy, destination):
     if plan["session"] != manifest["session"] or plan["trace_sha256"] != audit["trace_sha256"]:
         raise ValueError("schedule belongs to a different session or trace")
-    if set(plan["overrides"]) - {"retention_messages", "resend_limit"}:
+    if set(plan["overrides"]) - {"retention_messages", "resend_limit", "terminal_probe"}:
         raise ValueError("unsupported scenario override")
     settings = manifest | plan["overrides"]
     edits = [] if policy == "clean" else plan["edits"]

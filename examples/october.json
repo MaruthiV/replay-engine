@@ -62,7 +62,8 @@
     "bytes": 3872931242,
     "url": "https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/10302019.NASDAQ_ITCH50.gz",
     "checksum_status": "publisher_md5_url_404",
-    "allow_missing_terminator": true
+    "allow_missing_terminator": true,
+    "sha256": "0ad86b61a0eb7f1bce2cffca0e08c8658026451c68657ea6b06f61ff3710b999"
   },
   "tick_price4": 100,
   "tick_source": "https://www.govinfo.gov/content/pkg/CFR-2019-title17-vol4/pdf/CFR-2019-title17-vol4-sec242-612.pdf"

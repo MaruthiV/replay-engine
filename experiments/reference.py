@@ -77,10 +77,10 @@ class Reference:
         return {"next": next_sequence, "hours": self.hours, "orders": orders, "stocks": stocks}
 
 
-def verify(core, path, prefix, stride):
+def verify(core, path, prefix, stride, dense_start=1):
     reference = Reference()
     checkpoints = sequence = last = 0
-    with subprocess.Popen([core, "checkpoints", path, str(prefix), str(stride)],
+    with subprocess.Popen([core, "checkpoints", path, str(prefix), str(stride), str(dense_start)],
                           stdout=subprocess.PIPE, text=True) as native:
         def compare():
             nonlocal checkpoints, last
@@ -93,7 +93,7 @@ def verify(core, path, prefix, stride):
         try:
             for sequence, (ordinal, raw) in enumerate(records(path), 1):
                 reference.update(raw)
-                if sequence <= prefix or (stride and sequence % stride == 0):
+                if dense_start <= sequence < dense_start + prefix or (stride and sequence % stride == 0):
                     compare()
             if last != sequence:
                 compare()
@@ -103,4 +103,4 @@ def verify(core, path, prefix, stride):
             if native.poll() is None:
                 native.kill()
     return {"records": sequence, "matched_checkpoints": checkpoints,
-            "dense_prefix": prefix, "checkpoint_stride": stride}
+            "dense_count": prefix, "dense_start": dense_start, "checkpoint_stride": stride}

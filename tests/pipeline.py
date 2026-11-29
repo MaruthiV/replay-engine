@@ -101,6 +101,50 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(orders[4], [[1,42,"B",777777,15,int.from_bytes(mpid,"big")]])
         self.assertEqual(audit["types"]["C"], [1,1])
 
+    def test_tail_with_and_without_a_watermark(self):
+        execute("extract", "--manifest", FIXTURE, "--out", self.output)
+        for scenario in ("tail", "silent-tail", "outage"):
+            directory = self.work / scenario
+            summary = execute("replay", "--manifest", FIXTURE, "--trace", self.output/"selected.trace",
+                              "--out", directory, "--policy", "recover", "--scenario", scenario, "--seed", "3")
+            log = [json.loads(line) for line in (directory/"gaps.jsonl").read_text().splitlines()]
+            if scenario == "tail":
+                self.assertEqual(summary["final_validity"], "stale")
+                self.assertEqual(log[0]["at"], 149999999)
+            elif scenario == "silent-tail":
+                self.assertEqual(log, [])
+                self.assertEqual(summary["final_validity"], "valid")
+            else:
+                self.assertEqual(summary["final_validity"], "unavailable")
+                self.assertEqual(log[-1]["reason"], "retention_miss")
+
+    def test_continued_publication_after_repair(self):
+        def cancel(at, qty):
+            return self.raw[9][:5] + at.to_bytes(6, "big") + self.raw[9][11:19] + struct.pack(">I", qty)
+        self.write(self.raw[:-1] + [cancel(142_000_000, 10), cancel(145_000_000, 20), self.raw[-1]])
+        self.extract()
+        def suffix(policy):
+            dest = self.work/policy
+            execute("replay", "--manifest", self.manifest, "--trace", self.output/"selected.trace", "--out", dest,
+                    "--scenario", "fixture", "--policy", policy)
+            rows = [json.loads(line) for line in (dest/"quotes.jsonl").read_text().splitlines()]
+            return [(r["at"], r["seq"], r["bid"], r["ask"], r["validity"]) for r in rows if r["at"] > 140_000_000]
+        restored = suffix("recover")
+        self.assertEqual(len(restored), 2)
+        self.assertEqual(restored, suffix("clean"))
+
+    def test_empty_eligibility(self):
+        rows = self.raw[:4] + self.raw[5:]
+        self.write(rows)
+        self.extract()
+        execute("replay", "--manifest", self.manifest, "--trace", self.output/"selected.trace",
+                "--out", self.work/"clean", "--policy", "clean", "--scenario", "loss")
+        plan = json.loads((self.work/"clean/schedule.json").read_text())
+        row, = score(self.work/"clean", self.work/"clean", json.loads(self.manifest.read_text()), plan)
+        self.assertEqual(row["eligible"], 0)
+        self.assertIsNone(row["coverage"])
+        self.assertIsNone(row["spread_mae_price4"])
+
     def test_information_and_trading_controls(self):
         header = self.raw[2][:11]
         def control(kind, body):
@@ -169,6 +213,20 @@ class Pipeline(unittest.TestCase):
         self.write(self.raw)
         self.archive.write_bytes(self.archive.read_bytes()[:-4])
         self.assertIn("gzip", self.extract(False))
+
+    def test_benchmark_modes_agree(self):
+        execute("extract", "--manifest", FIXTURE, "--out", self.output)
+        trace = self.output/"selected.trace"
+        digests = set()
+        for mode in ["predecoded", "file", "latency"]:
+            dest = self.work/mode
+            result = execute("bench", "--manifest", FIXTURE, "--trace", trace, "--out", dest,
+                             "--mode", mode, "--repetitions", "1", "--cpu", "fixture")
+            digests.add(result["state_sha256"])
+            self.assertEqual(result["runs"][0]["retained_events"], 11)
+            if mode == "latency":
+                self.assertEqual(len((dest/"rep-1/latency-ns.txt").read_text().splitlines()), 11)
+        self.assertEqual(len(digests), 1)
 
     def test_unknown_reference(self):
         self.write(self.raw[:5] + [self.raw[8], self.raw[-1]])

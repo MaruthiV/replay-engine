@@ -1,0 +1,25 @@
+--- a/src/book.cpp
++++ b/src/book.cpp
+@@ -23,2 +23,2 @@
+-void Book::reduce(uint64_t id, uint32_t shares) {
+-    auto& order = orders.at(id);
++void Book::reduce(Orders::iterator live, uint32_t shares) {
++    auto& order = live->second;
+@@ -32 +32 @@
+-    if (!order.shares) orders.erase(id);
++    if (!order.shares) orders.erase(live);
+@@ -69 +69 @@
+-            reduce(e.id, old.shares);
++            reduce(it, old.shares);
+@@ -72 +72 @@
+-            reduce(e.id, e.type == 'D' ? old.shares : e.shares);
++            reduce(it, e.type == 'D' ? old.shares : e.shares);
+--- a/src/book.hpp
++++ b/src/book.hpp
+@@ -32 +32,2 @@
+-    std::unordered_map<uint64_t, Order> orders;
++    using Orders = std::unordered_map<uint64_t, Order>;
++    Orders orders;
+@@ -36 +37 @@
+-    void reduce(uint64_t id, uint32_t shares);
++    void reduce(Orders::iterator live, uint32_t shares);

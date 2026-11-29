@@ -68,7 +68,7 @@ public:
     size_t peak_held{}, peak_bytes{};
     Receiver(std::string session, Policy policy, Limits limits, ReceiverHooks hooks);
     void receive(Clock now, std::string_view packet_session, uint64_t first,
-                 std::span<const Message> data, bool control = false);
+                 uint16_t count, std::span<const Message> data);
     void timer(Clock now);
     void retention_miss(Clock now, uint64_t first);
     Clock next_timer() const { return std::min(expires, retry_at); }

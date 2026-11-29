@@ -110,19 +110,23 @@ void Receiver::request(Clock now) {
 }
 
 void Receiver::receive(Clock now, std::string_view packet_session, uint64_t first,
-                       std::span<const Message> data, bool control) {
+                       uint16_t count, std::span<const Message> data) {
     if (packet_session != session) {
         record(now, "foreign_session");
         return;
     }
-    if (!first || data.empty() != control || data.size() > 65534 || first > never - data.size())
+    bool control = count == 0 || count == 65535;
+    if (!first || (control ? !data.empty() : data.size() != count) || first > never - data.size())
         throw std::runtime_error("invalid packet envelope");
     for (const auto& m : data) {
         if (m.length > m.payload.size()) throw std::runtime_error("bad payload length");
         validate(m.bytes());
     }
     if (validity == Validity::unavailable) return;
+    auto previous_boundary = boundary;
     boundary = std::max(boundary, first + data.size());
+    if (validity == Validity::stale && first > previous_boundary)
+        record(now, "additional_gap", {}, previous_boundary, first);
     if (first > expected) {
         if (policy == Policy::clean) throw std::runtime_error("gap in clean control");
         if (validity != Validity::stale) record(now, "detected", {}, expected, first);

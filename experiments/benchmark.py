@@ -1,9 +1,23 @@
+import collections
 import json
 import platform
 import statistics
 import subprocess
 
-from artifacts import digest, frame_fixture, output_directory, write_json
+from artifacts import digest, frame_fixture, output_directory, records, write_json
+
+
+def latency_profile(trace, raw):
+    counts = collections.Counter()
+    duration = collections.Counter()
+    with raw.open() as timings:
+        for (_, payload), ns in zip(records(trace), timings, strict=True):
+            kind = chr(payload[0])
+            counts[kind] += 1
+            duration[kind] += int(ns)
+    total = sum(duration.values())
+    return {kind:dict(count=counts[kind], ns=ns, fraction=ns/total if total else None)
+            for kind, ns in sorted(duration.items())}
 
 
 def benchmark(core, args, manifest, audit):
@@ -51,5 +65,7 @@ def benchmark(core, args, manifest, audit):
                       clock="std::chrono::steady_clock", quote_extraction=False, event_mix=audit["types"],
                       state_sha256=state_hash, runs=rows,
                       median_events_per_second=statistics.median(r["events_per_second"] for r in rows))
+        if args.mode == "latency":
+            write_json(work/"type-cost.json", latency_profile(args.trace, work/"rep-1/latency-ns.txt"))
         write_json(work/"summary.json", report)
     return report

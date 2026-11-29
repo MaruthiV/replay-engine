@@ -1,3 +1,5 @@
 /docs/
 /build*/
 __pycache__/
+*.NASDAQ_ITCH50.gz
+selected.trace

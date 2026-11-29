@@ -36,6 +36,19 @@ def run(binary, directory):
     print("bid 99.98 × 50, ask 100.04 × 75")
 
 
+def recorded_episode(path):
+    event = json.loads(path.read_text())
+    onset = event["packet"][2]
+    before = (event["prior_ask"][0] - event["prior_bid"][0]) / 100
+    after = (event["new_ask"][0] - event["new_bid"][0]) / 100
+    detect_ms = (event["detection_ns"] - onset) / 1e6
+    repair_ms = (event["repaired_ns"] - event["detection_ns"]) / 1e6
+    print(f"Recorded December 2019 {event['symbol']} episode, file ordinal {event['ordinal']:,}")
+    print(f"Execution moved the clean spread from {before:g} to {after:g} cents.")
+    print(f"Modeled detection took {detect_ms:.3f} ms and repair took another {repair_ms:.3f} ms.")
+    print(f"Recovered and clean final states agree: {event['clean_state'] == event['recovered_state']}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--build", type=Path, default=ROOT/"build")
@@ -50,6 +63,9 @@ def main():
     else:
         with tempfile.TemporaryDirectory() as scratch:
             run(binary, Path(scratch))
+    episode = ROOT/"results/episode.json"
+    if episode.is_file():
+        recorded_episode(episode)
 
 
 if __name__ == "__main__":

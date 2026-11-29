@@ -13,7 +13,7 @@ struct Config {
     std::string session, policy;
     Clock start{}, end{}, nominal_delay{}, heartbeat{}, response{};
     size_t packet_count{}, packet_bytes{}, retention{}, resend_limit{};
-    bool controls{};
+    unsigned controls{};
     Limits limits;
     std::map<uint16_t, std::string> symbols;
 };
@@ -39,7 +39,7 @@ static Config config(std::istream& in) {
         in >> locate >> name;
         c.symbols.emplace(locate, name);
     }
-    if (!in || c.symbols.empty() || !c.packet_count || c.packet_count > 65534 || c.packet_bytes < 72 ||
+    if (!in || c.controls > 2 || c.symbols.empty() || !c.packet_count || c.packet_count > 65534 || c.packet_bytes < 72 ||
         !c.heartbeat || !c.resend_limit || c.resend_limit > 65534 || c.start >= c.end || c.end >= (1ULL << 52))
         throw std::runtime_error("invalid simulation config");
     return c;
@@ -121,11 +121,21 @@ static void simulate(const Corpus& corpus, const Config& c, const std::vector<Ed
     Book oracle;
     std::map<uint16_t, Quote> prior;
     Receiver* active{};
+    auto advance_oracle = [&](uint64_t next) {
+        while (oracle_next < next) {
+            const auto& m = corpus.data.at(oracle_next++ - 1);
+            oracle.apply(decode(m.ordinal, m.bytes()));
+        }
+    };
     auto emit = [&](Clock now, std::optional<Clock> exchange, uint16_t target, bool force) {
         if (now < c.start) return;
         for (auto& [locate, name] : c.symbols) {
             if (target && target != locate) continue;
             auto q = active->book.quote(locate);
+            if (active->repairs && active->validity == Validity::valid) {
+                advance_oracle(active->expected);
+                if (oracle.quote(locate) != q) throw std::runtime_error("post-repair quote differs from clean sequence");
+            }
             if (!force && prior.contains(locate) && prior.at(locate) == q) continue;
             prior[locate] = q;
             quotes << "{\"session\":\"" << c.session << "\",\"policy\":\"" << c.policy
@@ -158,10 +168,7 @@ static void simulate(const Corpus& corpus, const Config& c, const std::vector<Ed
         queue.push({now + c.response, 1, serial++, first, n, miss});
     };
     auto verify = [&](uint64_t next, const Book& actual) {
-        while (oracle_next < next) {
-            const auto& m = corpus.data.at(oracle_next++ - 1);
-            oracle.apply(decode(m.ordinal, m.bytes()));
-        }
+        advance_oracle(next);
         std::ostringstream lhs, rhs;
         oracle.state(lhs, next);
         actual.state(rhs, next);
@@ -173,8 +180,9 @@ static void simulate(const Corpus& corpus, const Config& c, const std::vector<Ed
     std::map<uint64_t, std::vector<Edit>> changes;
     for (auto& edit : edits) changes[edit.first].push_back(edit);
     std::span<const Message> messages(corpus.data);
-    auto deliver = [&](uint64_t first, size_t n, Clock now) {
-        receiver.receive(now, c.session, first, messages.subspan(first - 1, n), n == 0);
+    auto deliver = [&](uint64_t first, size_t n, Clock now, bool end_marker = false) {
+        receiver.receive(now, c.session, first, end_marker ? 65535 : static_cast<uint16_t>(n),
+                         messages.subspan(first - 1, n));
     };
     size_t index{};
     while (index < corpus.packets.size() && corpus.packets[index].time < c.start) {
@@ -184,11 +192,12 @@ static void simulate(const Corpus& corpus, const Config& c, const std::vector<Ed
     }
     emit(c.start, {}, 0, true);
     Clock heartbeat = c.controls ? c.start + c.heartbeat : never;
+    Clock final_probe = c.controls == 2 ? c.end - 1 : never;
     bool ended = false;
     while (true) {
         Clock next_packet = index < corpus.packets.size() ? corpus.packets[index].time : never;
         Clock next_delivery = queue.empty() ? never : queue.top().time;
-        Clock now = std::min({next_packet, next_delivery, receiver.next_timer(), heartbeat});
+        Clock now = std::min({next_packet, next_delivery, receiver.next_timer(), heartbeat, final_probe});
         if (now >= c.end) break;
         while (index < corpus.packets.size() && corpus.packets[index].time == now) {
             const auto& p = corpus.packets[index++];
@@ -214,12 +223,16 @@ static void simulate(const Corpus& corpus, const Config& c, const std::vector<Ed
             queue.pop();
             deliver(p.first, p.count, now);
         }
+        if (final_probe == now) {
+            deliver(released + 1, 0, now);
+            final_probe = never;
+        }
         if (heartbeat == now) {
             deliver(released + 1, 0, now);
             heartbeat += c.heartbeat;
         }
         if (!ended && c.controls && corpus.ended && index == corpus.packets.size()) {
-            deliver(released + 1, 0, now);
+            deliver(released + 1, 0, now, true);
             ended = true;
         }
         while (!queue.empty() && queue.top().time == now) {

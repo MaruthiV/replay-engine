@@ -48,8 +48,10 @@ static void extract(int argc, char** argv) {
 }
 
 static void checkpoints(int argc, char** argv) {
-    if (argc != 5) throw std::runtime_error("checkpoints requires trace, dense prefix and stride");
-    auto prefix = integer(argv[3]), stride = integer(argv[4]);
+    if (argc != 5 && argc != 6) throw std::runtime_error("checkpoints requires trace, dense count, stride and optional start");
+    auto count = integer(argv[3]), stride = integer(argv[4]);
+    auto start = argc == 6 ? integer(argv[5]) : 1;
+    if (!start) throw std::runtime_error("dense comparison starts at sequence one or later");
     Book book;
     uint64_t seq{}, last{};
     auto emit = [&] {
@@ -60,7 +62,7 @@ static void checkpoints(int argc, char** argv) {
     read_trace(argv[2], [&](auto ordinal, Bytes raw) {
         book.apply(decode(ordinal, raw));
         ++seq;
-        if (seq <= prefix || (stride && seq % stride == 0)) emit();
+        if ((seq >= start && seq - start < count) || (stride && seq % stride == 0)) emit();
     });
     if (last != seq) emit();
 }

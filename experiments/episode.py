@@ -1,6 +1,7 @@
 import argparse
 import bisect
 import json
+import tempfile
 from pathlib import Path
 
 from artifacts import load_manifest, output_directory, records, verify_trace, write_json
@@ -26,7 +27,7 @@ def find_event(clean_dir, trace, symbol, packet_list):
         prev = row
 
 
-def draw(clean, skip, recover, event, destination):
+def draw(clean, skip, event, destination):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -45,6 +46,9 @@ def draw(clean, skip, recover, event, destination):
         y = [(r["ask"][0]-r["bid"][0])/100 if r["ask"] and r["bid"] else float("nan") for r in selected]
         ax.step(x+[(end-onset)/1e6], y+[y[-1]], where="post", label=label, color=color, ls=style, lw=2)
     ax.axvspan((detection-onset)/1e6, (repaired-onset)/1e6, color="#e5c575", alpha=.38, label="Recover reports stale")
+    returned = clean[bisect.bisect_right([r["at"] for r in clean], repaired)-1]
+    ax.scatter([(repaired-onset)/1e6], [(returned["ask"][0]-returned["bid"][0])/100],
+               color="#187147", s=35, zorder=4, label="Recovery valid")
     ax.axvline(0, color="#555", lw=.8)
     ax.set(xlabel="Simulated milliseconds since the dropped packet was due", ylabel="Displayed spread (cents)",
            title=f"{event['symbol']} spread around a missing Nasdaq packet", xlim=((start-onset)/1e6,(end-onset)/1e6))
@@ -83,7 +87,6 @@ def main():
             plan = schedule(manifest, audit, args.window, packet_list, "loss")
             plan.update(scenario="illustration", onset_ns=onset, selected_packets=[event["packet"]],
                         edits=[dict(kind="drop", first=first)])
-            import tempfile
             with tempfile.TemporaryDirectory(dir=work) as trial:
                 root = Path(trial)
                 skip = run_policy(core, manifest, audit, args.trace, plan, "skip", root/"skip")
@@ -114,7 +117,14 @@ def main():
                 for p in ["skip", "recover"]:
                     rows = score(args.clean, root/p, manifest, plan, clean_quotes=clean)
                     event[p] = next(r for r in rows if r["symbol"] == args.symbol)
-                draw(nominal, skipped, None, event, work/"episode.png")
+                returned = next(r for r in read_rows(root/"recover/quotes.jsonl")
+                                if r["symbol"] == args.symbol and r["at"] == repaired and r["validity"] == "valid")
+                clean_at_return = nominal[bisect.bisect_right(ct, repaired)-1]
+                if (returned["bid"], returned["ask"]) != (clean_at_return["bid"], clean_at_return["ask"]):
+                    raise ValueError("episode return quote differs from clean quote")
+                event["returned_bid"] = returned["bid"]
+                event["returned_ask"] = returned["ask"]
+                draw(nominal, skipped, event, work/"episode.png")
                 write_json(work/"event.json", event)
                 write_json(work/"schedule.json", plan)
                 print(json.dumps({k:event[k] for k in ["symbol","ordinal","sequence","type","canonical_checks","max_spread_error_price4"]}))

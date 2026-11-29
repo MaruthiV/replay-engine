@@ -92,6 +92,7 @@ def main(core):
     check.add_argument("--trace", type=Path, required=True)
     check.add_argument("--reference", action="store_true", required=True)
     check.add_argument("--prefix", type=int, default=512)
+    check.add_argument("--dense-start", type=int, default=1, help="first sequence for event-by-event checks after warm-up")
     check.add_argument("--stride", type=int, default=100000)
     replay = sub.add_parser("replay")
     replay.add_argument("--manifest", type=Path, required=True)
@@ -128,10 +129,10 @@ def main(core):
                 plan = schedule(manifest, audit, window, available, args.scenario, args.seed, args.burst)
             result = run_policy(core, manifest, audit, args.trace, plan, args.policy, args.out)
         else:
-            if min(args.prefix, args.stride) < 0:
+            if args.dense_start < 1 or min(args.prefix, args.stride) < 0:
                 raise ValueError("checkpoint counts must be nonnegative")
             audit = verify_trace(args.trace, manifest)
-            result = verify(core, args.trace, args.prefix, args.stride)
+            result = verify(core, args.trace, args.prefix, args.stride, args.dense_start)
             result["trace_sha256"] = audit["trace_sha256"]
         print(json.dumps(result, sort_keys=True))
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
