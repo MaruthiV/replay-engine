@@ -1,0 +1,10 @@
+{
+  "window_ms": [0, 50],
+  "grid_ms": [0, 10, 20, 30, 40],
+  "clean": ["correct", "correct", "correct", "correct", "correct"],
+  "skip": ["correct", "wrong", "wrong", "wrong", "wrong"],
+  "stop": ["correct", "wrong", "unavailable", "unavailable", "unavailable"],
+  "recover": ["correct", "wrong", "stale", "stale", "correct"],
+  "final_bid_price4_size": [999800, 50],
+  "final_ask_price4_size": [1000400, 75]
+}

@@ -1,0 +1,8 @@
+#!@Python3_EXECUTABLE@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "@CMAKE_CURRENT_SOURCE_DIR@/experiments")
+from cli import main
+
+main(Path(__file__).resolve().with_name("replay-core"))
