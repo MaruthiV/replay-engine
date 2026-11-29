@@ -1,0 +1,75 @@
+Reproduce the Nasdaq replay study
+
+Use Bash from the repository root. The fixture and engine require Python 3.10+,
+CMake 3.20+, a C++20 compiler and zlib development headers. Install Matplotlib
+in your Python environment to regenerate the episode chart. The complete study
+also uses curl and patch. Its two compressed inputs total about 7.4 GB.
+
+Offline fixture and tests
+
+  python3 experiments/demo.py
+  python3 tests/ci.py
+
+Build and extract the real inputs
+
+  set -euo pipefail
+  run_dir=$(mktemp -d)
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+  cmake --build build --parallel 4
+  base_url='https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH'
+  curl -fL "$base_url/12302019.NASDAQ_ITCH50.gz" -o "$run_dir/december.gz"
+  build/market-replay extract --manifest examples/december.json --archive "$run_dir/december.gz" --out "$run_dir/december"
+  curl -fL "$base_url/10302019.NASDAQ_ITCH50.gz" | build/market-replay extract --manifest examples/october.json --archive - --out "$run_dir/october"
+
+The manifests pin the compressed byte counts and SHA-256 digests. Compare
+each extraction.json with results/sources.json. The October input is streamed.
+The December file is retained for the file-to-book benchmark.
+
+Run both sessions twice, with independent order-state checks
+
+  for month in december october
+  do
+    manifest="examples/$month.json"
+    trace="$run_dir/$month/selected.trace"
+    build/market-replay verify --manifest "$manifest" --trace "$trace" --reference
+    python3 experiments/run_study.py --manifest "$manifest" --trace "$trace" --out "$run_dir/study-$month"
+    python3 experiments/run_study.py --manifest "$manifest" --trace "$trace" --out "$run_dir/repeat-$month"
+  done
+  trace="$run_dir/december/selected.trace"
+  build/market-replay verify --manifest examples/december.json --trace "$trace" --reference --dense-start 12215 --prefix 128
+  python3 experiments/episode.py --manifest examples/december.json --trace "$trace" --clean "$run_dir/study-december/opening/clean" --out "$run_dir/episode"
+
+Replay one saved four-packet loss to inspect what the consumer saw
+
+  build/market-replay replay --manifest examples/october.json --trace "$run_dir/october/selected.trace" --schedule "$run_dir/study-october/opening/loss-4-00/schedule.json" --policy recover --out "$run_dir/one-repair"
+
+Read quotes.jsonl in publication order. The at field is simulated time in
+nanoseconds since local midnight. Bid and ask prices are ten-thousandths of a
+dollar, quantities are shares. gaps.jsonl records detection and retransmission.
+repairs.json gives the messages applied and the time the receiver caught up.
+
+Measure CPU costs and reproduce the candidate comparison
+
+  if [ "$(uname -s)" = Darwin ]; then
+    cpu_model=$(sysctl -n machdep.cpu.brand_string)
+  else
+    cpu_model=$(LC_ALL=C lscpu | awk -F: '/^Model name:/ {sub(/^[ \t]+/, "", $2); print $2}')
+  fi
+  build/market-replay bench --manifest examples/december.json --trace "$trace" --archive "$run_dir/december.gz" --mode file --cpu "$cpu_model" --out "$run_dir/file-bench"
+  build/market-replay bench --manifest examples/december.json --trace "$trace" --mode latency --repetitions 1 --cpu "$cpu_model" --out "$run_dir/profile"
+  mkdir "$run_dir/candidate-src"
+  cp -R CMakeLists.txt src tests experiments fixtures examples "$run_dir/candidate-src/"
+  patch -d "$run_dir/candidate-src" -p1 < experiments/iterator-reuse.patch
+  cmake -S "$run_dir/candidate-src" -B "$run_dir/candidate-build" -DCMAKE_BUILD_TYPE=Release
+  cmake --build "$run_dir/candidate-build" --parallel 4
+  ctest --test-dir "$run_dir/candidate-build" --output-on-failure
+  python3 experiments/compare_perf.py --baseline build --candidate "$run_dir/candidate-build" --manifest examples/december.json --trace "$trace" --cpu "$cpu_model" --out "$run_dir/perf"
+
+Export and inspect the results
+
+  python3 experiments/results.py --build build --studies "$run_dir/study-december" "$run_dir/study-october" --repeats "$run_dir/repeat-december" "$run_dir/repeat-october" --extractions "$run_dir/december" "$run_dir/october" --episode "$run_dir/episode" --perf "$run_dir/perf" --file-bench "$run_dir/file-bench" --profile "$run_dir/profile" --out "$run_dir/results"
+
+The exporter checks 1,584 policy/symbol rows across 264 simulated schedules.
+Compare the primary and paired_differences tables in the resulting study.json
+with results/study.json. Each primary row reports coverage and incorrect_valid
+as fractions of clean, eligible 10 ms samples. Timings depend on the machine.
