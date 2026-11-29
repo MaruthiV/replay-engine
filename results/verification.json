@@ -1,0 +1,34 @@
+{
+  "reference": [
+    {
+      "checkpoint_stride": 100000,
+      "dense_count": 512,
+      "dense_start": 1,
+      "matched_checkpoints": 540,
+      "records": 2741350,
+      "session": "NQ12302019",
+      "trace_sha256": "365a65c6633670eca8bb4625bc835d81e4b2df857bddb11e736e53c789423d49"
+    },
+    {
+      "checkpoint_stride": 100000,
+      "dense_count": 128,
+      "dense_start": 12215,
+      "matched_checkpoints": 156,
+      "records": 2741350,
+      "session": "NQ12302019",
+      "trace_sha256": "365a65c6633670eca8bb4625bc835d81e4b2df857bddb11e736e53c789423d49"
+    },
+    {
+      "checkpoint_stride": 100000,
+      "dense_count": 512,
+      "dense_start": 1,
+      "matched_checkpoints": 533,
+      "records": 2055031,
+      "session": "NQ10302019",
+      "trace_sha256": "5363d27ba59956e05369f654c8604f37e7af7bb68f3012476a8e6a6cbcd570b7"
+    }
+  ],
+  "repeat_fields": "all policy/symbol fields except binary_sha256",
+  "repeat_rows": 1584,
+  "state_schema": "ascending locate, order ID and price levels; next sequence and trading state"
+}

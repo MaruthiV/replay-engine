@@ -76,6 +76,7 @@ class Pipeline(unittest.TestCase):
                 self.assertEqual(row["wrong_post"], 0)
                 self.assertEqual(row["episodes"][0]["recovery_ns"], 20_000_000)
                 self.assertEqual(summary["repairs"], 1)
+                self.assertEqual(json.loads((directory/"repairs.json").read_text())[0]["messages_replayed"], 2)
         self.assertEqual((self.work / "recover/state.json").read_bytes(), (self.work / "clean/state.json").read_bytes())
 
     def test_all_order_types(self):

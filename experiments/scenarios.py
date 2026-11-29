@@ -98,6 +98,22 @@ def schedule(manifest, audit, window, packet_list, scenario, seed=0, burst=1):
                 edits=edits, controls=controls, overrides=overrides)
 
 
+def repair_log(path):
+    detections = {}
+    repaired = []
+    with path.open() as stream:
+        for line in stream:
+            event = json.loads(line)
+            if event["kind"] == "detected":
+                detections[event["episode"]] = event
+            elif event["kind"] == "repaired":
+                start = detections.pop(event["episode"])
+                repaired.append(dict(episode=event["episode"], detected_at=start["at"], recovered_at=event["at"],
+                                     first=start["expected"], end=event["expected"],
+                                     messages_replayed=event["expected"]-start["expected"]))
+    return repaired
+
+
 def run_policy(core, manifest, audit, trace, plan, policy, destination):
     if plan["session"] != manifest["session"] or plan["trace_sha256"] != audit["trace_sha256"]:
         raise ValueError("schedule belongs to a different session or trace")
@@ -118,5 +134,6 @@ def run_policy(core, manifest, audit, trace, plan, policy, destination):
                        state_sha256=digest(work / "state.json"), format_version=1)
         write_json(work / "manifest.json", manifest)
         write_json(work / "schedule.json", plan)
+        write_json(work / "repairs.json", repair_log(work / "gaps.jsonl"))
         write_json(work / "summary.json", summary)
     return summary

@@ -1,0 +1,198 @@
+[
+  {
+    "application_close": true,
+    "binaryfile_terminator": false,
+    "checksum_status": "publisher_md5_url_404",
+    "gzip_trailer_checked": true,
+    "locates": {
+      "AAPL": 13,
+      "MSFT": 5291
+    },
+    "parser": "itch50-2019-v1",
+    "publisher_md5": null,
+    "records": 268744780,
+    "retained": 2741350,
+    "session": "NQ12302019",
+    "source_bytes": 3524013057,
+    "source_sha256": "ef03df46a27e6bda4dead017f84c2e3979df7211f02c7868b51d53fceb99c689",
+    "source_url": "https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/12302019.NASDAQ_ITCH50.gz",
+    "symbols": [
+      "AAPL",
+      "MSFT"
+    ],
+    "trace_sha256": "365a65c6633670eca8bb4625bc835d81e4b2df857bddb11e736e53c789423d49",
+    "types": {
+      "A": [
+        117145568,
+        1269823
+      ],
+      "C": [
+        99917,
+        916
+      ],
+      "D": [
+        114360997,
+        1203315
+      ],
+      "E": [
+        5722824,
+        94942
+      ],
+      "F": [
+        1485888,
+        4947
+      ],
+      "H": [
+        8966,
+        2
+      ],
+      "I": [
+        4024315,
+        903
+      ],
+      "J": [
+        34,
+        0
+      ],
+      "K": [
+        3,
+        0
+      ],
+      "L": [
+        215161,
+        104
+      ],
+      "P": [
+        1218602,
+        12235
+      ],
+      "Q": [
+        17836,
+        4
+      ],
+      "R": [
+        8906,
+        2
+      ],
+      "S": [
+        6,
+        6
+      ],
+      "U": [
+        21639067,
+        151841
+      ],
+      "V": [
+        1,
+        1
+      ],
+      "X": [
+        2787676,
+        2307
+      ],
+      "Y": [
+        9013,
+        2
+      ]
+    },
+    "version": 1
+  },
+  {
+    "application_close": true,
+    "binaryfile_terminator": false,
+    "checksum_status": "publisher_md5_url_404",
+    "gzip_trailer_checked": true,
+    "locates": {
+      "AAPL": 13,
+      "MSFT": 5270
+    },
+    "parser": "itch50-2019-v1",
+    "publisher_md5": null,
+    "records": 293989079,
+    "retained": 2055031,
+    "session": "NQ10302019",
+    "source_bytes": 3872931242,
+    "source_sha256": "0ad86b61a0eb7f1bce2cffca0e08c8658026451c68657ea6b06f61ff3710b999",
+    "source_url": "https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/10302019.NASDAQ_ITCH50.gz",
+    "symbols": [
+      "AAPL",
+      "MSFT"
+    ],
+    "trace_sha256": "5363d27ba59956e05369f654c8604f37e7af7bb68f3012476a8e6a6cbcd570b7",
+    "types": {
+      "A": [
+        127214649,
+        929418
+      ],
+      "B": [
+        1,
+        0
+      ],
+      "C": [
+        129729,
+        1003
+      ],
+      "D": [
+        123296742,
+        865246
+      ],
+      "E": [
+        7316703,
+        96161
+      ],
+      "F": [
+        1423908,
+        7091
+      ],
+      "H": [
+        8897,
+        2
+      ],
+      "I": [
+        3740140,
+        842
+      ],
+      "J": [
+        2,
+        0
+      ],
+      "L": [
+        214865,
+        106
+      ],
+      "P": [
+        1525363,
+        24457
+      ],
+      "Q": [
+        17775,
+        4
+      ],
+      "R": [
+        8887,
+        2
+      ],
+      "S": [
+        6,
+        6
+      ],
+      "U": [
+        25513651,
+        123877
+      ],
+      "V": [
+        1,
+        1
+      ],
+      "X": [
+        3568735,
+        6813
+      ],
+      "Y": [
+        9025,
+        2
+      ]
+    },
+    "version": 1
+  }
+]

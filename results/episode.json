@@ -1,0 +1,146 @@
+{
+  "canonical_checks": 2,
+  "checked_packets": 1,
+  "clean_state": "1bb9c1d18a00caee17e1b1547d8a6541174954149e2c6afed8752b00c2767c88",
+  "detection_ns": 34200829097463,
+  "exchange_ns": 34200806390563,
+  "max_spread_error_price4": 300,
+  "new_ask": [
+    2895000,
+    1663
+  ],
+  "new_bid": [
+    2894200,
+    20
+  ],
+  "ordinal": 7115356,
+  "packet": [
+    12272,
+    16,
+    34200807826653
+  ],
+  "prior_ask": [
+    2894700,
+    18
+  ],
+  "prior_bid": [
+    2894200,
+    20
+  ],
+  "recover": {
+    "abs_spread_error": 600,
+    "absent": 0,
+    "correct": 179919,
+    "coverage": 0.9999944420359934,
+    "detect_ns": 21270810,
+    "detection_censored": false,
+    "eligible": 179922,
+    "episodes": [
+      {
+        "detected_at": 34200829097463,
+        "episode": 1,
+        "first_correct_at": 34200834097463,
+        "observed_ns": 5000000,
+        "recovery_ns": 5000000,
+        "repair_at": 34200834097463
+      }
+    ],
+    "failure_reason": null,
+    "failures": 0,
+    "incorrect_valid": 1.1115928013250187e-05,
+    "ineligible": 78,
+    "observation_end_ns": 36000000000000,
+    "one_sided": 0,
+    "repairs": 1,
+    "spread_mae_price4": 0.0033347969386564105,
+    "spread_mae_ticks": 3.334796938656411e-05,
+    "stale": 1,
+    "symbol": "AAPL",
+    "unavailable": 0,
+    "undetected_observation_ns": null,
+    "usable": 179921,
+    "wrong": 2,
+    "wrong_duration_ns": 21270810,
+    "wrong_post": 0,
+    "wrong_pre": 2
+  },
+  "recovered_state": "1bb9c1d18a00caee17e1b1547d8a6541174954149e2c6afed8752b00c2767c88",
+  "repaired_ns": 34200834097463,
+  "returned_ask": [
+    2894700,
+    21
+  ],
+  "returned_bid": [
+    2894000,
+    1107
+  ],
+  "schedule": {
+    "burst": 1,
+    "controls": true,
+    "edits": [
+      {
+        "first": 12272,
+        "kind": "drop"
+      }
+    ],
+    "generator": "python-random-v1",
+    "onset_ns": 34200807826653,
+    "overrides": {},
+    "scenario": "illustration",
+    "seed": 0,
+    "selected_packets": [
+      [
+        12272,
+        16,
+        34200807826653
+      ]
+    ],
+    "session": "NQ12302019",
+    "trace_sha256": "365a65c6633670eca8bb4625bc835d81e4b2df857bddb11e736e53c789423d49",
+    "version": 1,
+    "window": "opening"
+  },
+  "schedule_sha256": "9405543d8060524a98908ea1d71c83eeefce53b95a07af0a70d553446beec521",
+  "sequence": 12279,
+  "skip": {
+    "abs_spread_error": 290900,
+    "absent": 0,
+    "correct": 179026,
+    "coverage": 1.0,
+    "detect_ns": 21270810,
+    "detection_censored": false,
+    "eligible": 179922,
+    "episodes": [
+      {
+        "detected_at": 34200829097463,
+        "episode": 1,
+        "first_correct_at": null,
+        "observed_ns": 1799170902537,
+        "recovery_ns": null,
+        "repair_at": null
+      }
+    ],
+    "failure_reason": null,
+    "failures": 0,
+    "incorrect_valid": 0.004979935749936083,
+    "ineligible": 78,
+    "observation_end_ns": 36000000000000,
+    "one_sided": 0,
+    "repairs": 0,
+    "spread_mae_price4": 1.6168117295272395,
+    "spread_mae_ticks": 0.016168117295272396,
+    "stale": 0,
+    "symbol": "AAPL",
+    "unavailable": 0,
+    "undetected_observation_ns": null,
+    "usable": 179922,
+    "wrong": 896,
+    "wrong_duration_ns": 8961681895,
+    "wrong_post": 894,
+    "wrong_pre": 2
+  },
+  "source_sha256": "ef03df46a27e6bda4dead017f84c2e3979df7211f02c7868b51d53fceb99c689",
+  "symbol": "AAPL",
+  "trace_sha256": "365a65c6633670eca8bb4625bc835d81e4b2df857bddb11e736e53c789423d49",
+  "type": "E"
+}

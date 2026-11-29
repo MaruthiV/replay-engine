@@ -7,6 +7,7 @@ import statistics
 from pathlib import Path
 
 from artifacts import digest, output_directory, write_json
+from reference import verify
 
 
 def read(path):
@@ -74,6 +75,7 @@ def comparable(row):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--build", type=Path, default=Path(__file__).resolve().parents[1]/"build")
     parser.add_argument("--studies", nargs="+", type=Path, required=True)
     parser.add_argument("--repeats", nargs="+", type=Path, required=True)
     parser.add_argument("--extractions", nargs="+", type=Path, required=True)
@@ -120,7 +122,23 @@ def main():
                                                     designs=designs))
         compress_rows(out/"scores.jsonl.gz", rows)
         compress_rows(out/"schedules.jsonl.gz", plans)
-        write_json(out/"sources.json", [read(p/"extraction.json") for p in args.extractions])
+        sources = [read(p/"extraction.json") for p in args.extractions]
+        write_json(out/"sources.json", sources)
+        event = read(args.episode/"event.json")
+        checks = []
+        for root, audit in zip(args.extractions, sources, strict=True):
+            trace = root/"selected.trace"
+            if digest(trace) != audit["trace_sha256"]:
+                raise ValueError("reference-check trace digest mismatch")
+            settings = [(1,512)]
+            if audit["trace_sha256"] == event["trace_sha256"]:
+                settings.append((max(1,event["sequence"] - 64),128))
+            for start, count in settings:
+                result = verify(args.build.resolve()/"replay-core", trace, count, 100000, start)
+                checks.append(result | dict(session=audit["session"], trace_sha256=audit["trace_sha256"]))
+        write_json(out/"verification.json", dict(reference=checks, repeat_rows=len(rows),
+                                               repeat_fields="all policy/symbol fields except binary_sha256",
+                                               state_schema="ascending locate, order ID and price levels; next sequence and trading state"))
         write_json(out/"benchmarks.json", dict(paired=read(args.perf/"comparison.json"),
                                                file=read(args.file_bench/"summary.json"),
                                                profile=read(args.profile/"type-cost.json"),
