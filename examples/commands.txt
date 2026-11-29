@@ -19,6 +19,18 @@ Build and extract the real inputs
   base_url='https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH'
   curl -fL "$base_url/12302019.NASDAQ_ITCH50.gz" -o "$run_dir/december.gz"
   build/market-replay extract --manifest examples/december.json --archive "$run_dir/december.gz" --out "$run_dir/december"
+
+Replay the AAPL execution
+
+  python3 experiments/episode.py --manifest examples/december.json --trace "$run_dir/december/selected.trace" --ordinal 7115356 --out "$run_dir/aapl"
+
+This single case uses December alone. It builds the clean book from the start
+of the trace, replays the same packet loss under skip and recovery, and writes
+event.json, schedule.json, and episode.png. At repair the recorded best ask is
+$289.47 with 21 shares on the clean and recovered feeds and 39 on skip.
+
+Continue with the held-out session for the full study
+
   curl -fL "$base_url/10302019.NASDAQ_ITCH50.gz" | build/market-replay extract --manifest examples/october.json --archive - --out "$run_dir/october"
 
 The manifests pin the compressed byte counts and SHA-256 digests. Compare

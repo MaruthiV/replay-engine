@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "examples/fixture.json"
 sys.path.insert(0, str(ROOT / "experiments"))
 from scoring import score
+from episode import find_event
 
 
 def execute(*args, success=True):
@@ -58,6 +59,23 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(ending["orders"], [[1, 12, "S", 1000400, 75, 0], [1, 13, "B", 999800, 50, 0]])
         trace.write_bytes(trace.read_bytes()[:-2])
         self.assertIn("digest mismatch", execute("verify", "--manifest", FIXTURE, "--trace", trace, "--reference", success=False))
+
+    def test_execution_uses_source_ordinal(self):
+        self.raw[8] = b"E" + self.raw[8][1:] + struct.pack(">IQ", 100, 1)
+        other_symbol = bytearray(self.raw[1])
+        other_symbol[1:3] = struct.pack(">H", 2)
+        other_symbol[11:19] = b"OTHER   "
+        self.raw.insert(2, other_symbol)
+        self.write(self.raw)
+        self.extract()
+        trace = self.output / "selected.trace"
+        clean = self.work / "clean"
+        execute("replay", "--manifest", self.manifest, "--trace", trace, "--out", clean,
+                "--policy", "clean", "--scenario", "fixture")
+        dropped = json.loads((clean / "schedule.json").read_text())["selected_packets"]
+        event, = find_event(clean, trace, "TEST", dropped, target_ordinal=10)
+        self.assertEqual((event["ordinal"], event["sequence"], event["executed_shares"]), (10, 9, 100))
+        self.assertEqual(list(find_event(clean, trace, "TEST", dropped, target_ordinal=9)), [])
 
     def test_timed_policy_grid(self):
         execute("extract", "--manifest", FIXTURE, "--out", self.output)

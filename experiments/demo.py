@@ -43,10 +43,20 @@ def recorded_episode(path):
     after = (event["new_ask"][0] - event["new_bid"][0]) / 100
     detect_ms = (event["detection_ns"] - onset) / 1e6
     repair_ms = (event["repaired_ns"] - event["detection_ns"]) / 1e6
-    print(f"Recorded December 2019 {event['symbol']} episode, file ordinal {event['ordinal']:,}")
-    print(f"Execution moved the clean spread from {before:g} to {after:g} cents.")
-    print(f"Modeled detection took {detect_ms:.3f} ms and repair took another {repair_ms:.3f} ms.")
-    print(f"Recovered and clean final states agree: {event['clean_state'] == event['recovered_state']}")
+    execution = f"{event['executed_shares']}-share execution" if "executed_shares" in event else "execution"
+    repair = event.get("repair")
+    catchup = f"{repair['messages_replayed']} messages applied in order" if repair else "repair complete"
+    print(f"Recorded December 2019 {event['symbol']} episode, file ordinal {event['ordinal']:,} (simulated time)")
+    print(f"  0.000 ms   dropped {event['packet'][1]}-message packet due ({execution})")
+    print(f"             clean spread {after:g}¢, previous spread {before:g}¢")
+    print(f"{detect_ms:7.3f} ms   gap detected, quotes marked stale")
+    print(f"{detect_ms + repair_ms:7.3f} ms   {catchup}, quotes valid again")
+    if event.get("skip_ask_at_return"):
+        price, shares = event["returned_ask"]
+        skip_price, skip_shares = event["skip_ask_at_return"]
+        print(f"             best ask: clean and recovered ${price/10000:.2f} × {shares}, skip ${skip_price/10000:.2f} × {skip_shares}")
+    if event["clean_state"] != event["recovered_state"]:
+        raise ValueError("recorded clean and recovered final states differ")
 
 
 def main():

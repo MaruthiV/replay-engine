@@ -4,6 +4,7 @@
   "clean_state": "1bb9c1d18a00caee17e1b1547d8a6541174954149e2c6afed8752b00c2767c88",
   "detection_ns": 34200829097463,
   "exchange_ns": 34200806390563,
+  "executed_shares": 18,
   "max_spread_error_price4": 300,
   "new_ask": [
     2895000,
@@ -65,6 +66,14 @@
     "wrong_pre": 2
   },
   "recovered_state": "1bb9c1d18a00caee17e1b1547d8a6541174954149e2c6afed8752b00c2767c88",
+  "repair": {
+    "detected_at": 34200829097463,
+    "end": 12448,
+    "episode": 1,
+    "first": 12272,
+    "messages_replayed": 176,
+    "recovered_at": 34200834097463
+  },
   "repaired_ns": 34200834097463,
   "returned_ask": [
     2894700,
@@ -139,6 +148,14 @@
     "wrong_post": 894,
     "wrong_pre": 2
   },
+  "skip_ask_at_return": [
+    2894700,
+    39
+  ],
+  "skip_bid_at_return": [
+    2894000,
+    1107
+  ],
   "source_sha256": "ef03df46a27e6bda4dead017f84c2e3979df7211f02c7868b51d53fceb99c689",
   "symbol": "AAPL",
   "trace_sha256": "365a65c6633670eca8bb4625bc835d81e4b2df857bddb11e736e53c789423d49",
