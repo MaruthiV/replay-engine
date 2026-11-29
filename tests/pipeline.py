@@ -250,8 +250,9 @@ class Pipeline(unittest.TestCase):
     def test_unknown_reference(self):
         self.write(self.raw[:5] + [self.raw[8], self.raw[-1]])
         self.extract()
-        error = execute("verify", "--manifest", self.manifest, "--trace", self.output / "selected.trace", "--reference", success=False)
-        self.assertIn("ordinal", error)
+        error = execute("verify", "--manifest", self.manifest, "--trace", self.output / "selected.trace",
+                        "--reference", "--prefix", "0", "--stride", "0", success=False)
+        self.assertIn("market-replay: reference book at sequence 6, file ordinal 6: unknown order 11", error)
 
 
 if __name__ == "__main__":

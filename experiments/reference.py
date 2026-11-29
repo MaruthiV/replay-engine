@@ -46,7 +46,9 @@ class Reference:
                                 value(raw, 20, 24), value(raw, 36, 40)]
         elif kind in {"E", "C", "X", "D", "U"}:
             key = value(raw, 11, 19)
-            order = self.orders[key]
+            order = self.orders.get(key)
+            if order is None:
+                raise ValueError(f"unknown order {key}")
             if order[0] != locate:
                 raise ValueError("wrong locate on order update")
             if kind == "D":
@@ -92,7 +94,10 @@ def verify(core, path, prefix, stride, dense_start=1):
 
         try:
             for sequence, (ordinal, raw) in enumerate(records(path), 1):
-                reference.update(raw)
+                try:
+                    reference.update(raw)
+                except (ValueError, KeyError) as exc:
+                    raise ValueError(f"reference book at sequence {sequence}, file ordinal {ordinal}: {exc}") from exc
                 if dense_start <= sequence < dense_start + prefix or (stride and sequence % stride == 0):
                     compare()
             if last != sequence:
